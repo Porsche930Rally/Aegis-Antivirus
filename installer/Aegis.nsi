@@ -1,13 +1,13 @@
 Unicode True
 Name "Aegis 10"
-VIProductVersion "0.15.0.0"
+VIProductVersion "0.16.0.0"
 VIAddVersionKey /LANG=1033 "ProductName" "Aegis 10"
 VIAddVersionKey /LANG=1033 "CompanyName" "Michael Martinez"
 VIAddVersionKey /LANG=1033 "FileDescription" "Aegis 10 Setup | Michael Martinez | YS3F-1MJM"
-VIAddVersionKey /LANG=1033 "FileVersion" "0.15.0.0"
-VIAddVersionKey /LANG=1033 "ProductVersion" "0.15"
+VIAddVersionKey /LANG=1033 "FileVersion" "0.16.0.0"
+VIAddVersionKey /LANG=1033 "ProductVersion" "0.16"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "Michael Martinez"
-OutFile "../Aegis10-v0.15-Windows10-x64-Setup.exe"
+OutFile "../Aegis10-v0.16-Windows10-x64-Setup.exe"
 InstallDir "$PROGRAMFILES64\Aegis10"
 RequestExecutionLevel admin
 SetCompressor zlib
@@ -24,12 +24,12 @@ FunctionEnd
 Section
  SetShellVarContext all
  SetOutPath "$INSTDIR"
- File /r "Aegis10\*"
+ File /r /x "__pycache__" "Aegis10\*"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
  CreateShortcut "$SMPROGRAMS\Aegis 10.lnk" "$INSTDIR\Aegis10.exe"
  SetRegView 64
  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Aegis10" "DisplayName" "Aegis 10"
- WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Aegis10" "DisplayVersion" "0.15"
+ WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Aegis10" "DisplayVersion" "0.16"
  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Aegis10" "Publisher" "Michael Martinez"
  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Aegis10" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd

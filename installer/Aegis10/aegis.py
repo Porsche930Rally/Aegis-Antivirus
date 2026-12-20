@@ -27,6 +27,18 @@ DATA = (Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "Aegis10").reso
 EXCLUDED = (DATA, BUNDLED_ENGINE.parent)
 
 
+# Background, navigation, panel, highlight, border, text, muted, accent, accent text.
+THEMES = {
+    "Graphite + Mint": ("#101719", "#131d20", "#1a2629", "#213832", "#344b47",
+                       "#eef6f2", "#a9bfba", "#73f1ba", "#0a2920"),
+    "Obsidian + Ice Blue": ("#10171f", "#131d29", "#1b2835", "#203746", "#354b5c",
+                            "#f0f7ff", "#acbecf", "#9cdefb", "#102733"),
+    "Light Titanium": ("#f6f7fb", "#eceef5", "#ffffff", "#e8e9fa", "#cbd2e2",
+                       "#1a2341", "#4d5a75", "#4346c5", "#ffffff"),
+}
+DEFAULT_THEME = "Obsidian + Ice Blue"
+
+
 class App:
     def __init__(self, root):
         self.root = root
@@ -66,6 +78,11 @@ class App:
             self.report(f"Could not load process rules: {exc}")
         self.scan_pua = False
         self.guard_pua = None
+        try:
+            saved_theme = (DATA / "theme.txt").read_text(encoding="utf-8").strip()
+        except OSError:
+            saved_theme = DEFAULT_THEME
+        self.theme = saved_theme if saved_theme in THEMES else DEFAULT_THEME
         self.build_menu()
         try:
             self.resident.set(startup.enabled())
@@ -131,187 +148,230 @@ class App:
                    style="Primary.TButton").pack(side="right")
         window.grab_set()
 
+    def set_theme(self, theme):
+        if theme == self.theme or theme not in THEMES:
+            return
+        if not self.authorize_settings():
+            self.theme_picker.set(self.theme)
+            return
+        try:
+            (DATA / "theme.txt").write_text(theme, encoding="utf-8")
+        except OSError as exc:
+            self.report(f"Could not save theme: {exc}")
+            self.theme_picker.set(self.theme)
+            return
+        self.theme = theme
+        self.build_menu()
+
     def build_menu(self):
         root = self.root
-        background = "#0b1018"
-        panel = "#141d2a"
-        hero = "#142b30"
-        primary = "#edf4fa"
-        secondary = "#aabacc"
-        mint = "#79e9c7"
+        background, rail, panel, hero, border, primary, muted, accent, ink = THEMES[self.theme]
         ui_font = "Segoe UI" if os.name == "nt" else "Liberation Sans"
         mono_font = "Consolas" if os.name == "nt" else "Liberation Mono"
-        root.title("Aegis 10")
-        root.geometry("1040x720")
-        root.minsize(920, 660)
+        status_text = "Choose the ClamAV installation folder."
+        guard_text = "Off"
+        activity = ""
+        cancel_state = "disabled"
+        active_page = "Overview"
+        if hasattr(self, "shell"):
+            status_text = self.status.cget("text")
+            guard_text = self.guard.cget("text")
+            activity = self.log.get("1.0", "end-1c")
+            cancel_state = str(self.cancel_button.cget("state"))
+            active_page = self.page
+            self.shell.destroy()
+        else:
+            root.title("Aegis 10")
+            root.geometry("1060x720")
+            root.minsize(880, 620)
         root.configure(bg=background)
 
         style = ttk.Style(root)
         style.theme_use("clam")
-        style.configure(".", background=background, foreground=primary,
-                        font=(ui_font, 10))
-        style.configure("TButton", background="#202f41", foreground=primary,
-                        bordercolor="#35495d", lightcolor="#202f41",
-                        darkcolor="#202f41", padding=(12, 8))
-        style.map("TButton", background=[("pressed", "#283f52"),
-                                       ("active", "#2b4054")])
-        style.configure("Primary.TButton", background=mint, foreground="#102724",
-                        bordercolor=mint, lightcolor=mint, darkcolor=mint,
-                        font=(ui_font, 10, "bold"))
-        style.map("Primary.TButton", background=[("pressed", "#55c4a5"),
-                                                ("active", "#a0f4db")])
-        style.configure("Panel.TCheckbutton", background=panel, foreground=secondary,
-                        indicatorbackground="#23394a", padding=(0, 2))
-        style.map("Panel.TCheckbutton", background=[("active", panel)],
-                  indicatorbackground=[("selected", mint)])
+        style.configure(".", background=background, foreground=primary, font=(ui_font, 10))
+        style.configure("TButton", background=panel, foreground=primary, bordercolor=border,
+                        lightcolor=panel, darkcolor=panel, focuscolor=accent, padding=(12, 9))
+        style.map("TButton", background=[("pressed", hero), ("active", hero)],
+                  foreground=[("disabled", muted)])
+        style.configure("Primary.TButton", background=accent, foreground=ink, bordercolor=accent,
+                        lightcolor=accent, darkcolor=accent, font=(ui_font, 11, "bold"))
+        style.map("Primary.TButton", background=[("pressed", accent), ("active", accent)],
+                  foreground=[("pressed", ink), ("active", ink)])
+        style.configure("Nav.TButton", background=rail, bordercolor=rail, lightcolor=rail,
+                        darkcolor=rail, anchor="w")
+        style.configure("ActiveNav.TButton", background=hero, foreground=primary,
+                        bordercolor=border, lightcolor=hero, darkcolor=hero,
+                        anchor="w", font=(ui_font, 10, "bold"))
+        style.configure("TCheckbutton", indicatorbackground=panel)
+        style.map("TCheckbutton", indicatorbackground=[("selected", accent)])
+        style.configure("TCombobox", fieldbackground=panel, background=panel, foreground=primary,
+                        arrowcolor=primary, bordercolor=border, lightcolor=panel, darkcolor=panel)
+        style.map("TCombobox", fieldbackground=[("readonly", panel)],
+                  selectbackground=[("readonly", panel)], selectforeground=[("readonly", primary)])
+        style.configure("Treeview", background=panel, fieldbackground=panel, foreground=primary,
+                        bordercolor=border, rowheight=26)
+        style.configure("Treeview.Heading", background=hero, foreground=primary, bordercolor=border)
 
-        def label(parent, text, size=10, color=primary, strong=False):
-            return tk.Label(parent, text=text, bg=parent.cget("bg"), fg=color,
-                            font=(ui_font, size, "bold" if strong else "normal"),
+        def label(parent, title, size=10, color=None, bold=False):
+            return tk.Label(parent, text=title, bg=parent.cget("bg"), fg=color or primary,
+                            font=(ui_font, size, "bold" if bold else "normal"),
                             anchor="w", justify="left")
 
-        shell = tk.Frame(root, bg=background, padx=30, pady=18)
-        shell.pack(fill="both", expand=True)
-        header = tk.Frame(shell, bg=background)
-        header.pack(fill="x", pady=(0, 14))
-        label(header, "Aegis 10", 22, strong=True).pack(side="left")
-        ttk.Button(header, text="Exit Aegis", command=self.exit_app).pack(side="right")
-        ttk.Checkbutton(header, text="Run in background at sign-in", variable=self.resident,
-                        command=lambda: self.settings_toggle(self.resident, self.toggle_resident)
-                        ).pack(side="right", padx=(0, 12))
+        def card(parent, bg=panel, padding=14):
+            return tk.Frame(parent, bg=bg, padx=padding, pady=padding,
+                            highlightthickness=1, highlightbackground=border)
 
-        self.automated_button = ttk.Button(header, text="Enable Automated Mode",
-                                           command=lambda: self.settings_action(self.toggle_automated),
-                                           style="Primary.TButton")
-        self.automated_button.pack(side="right", padx=(0, 12))
+        self.shell = tk.Frame(root, bg=background)
+        self.shell.pack(fill="both", expand=True)
+        nav = tk.Frame(self.shell, bg=rail, width=193, padx=13, pady=20,
+                       highlightthickness=1, highlightbackground=border)
+        nav.pack(side="left", fill="y")
+        nav.pack_propagate(False)
+        label(nav, "Aegis 10", 21, bold=True).pack(fill="x", pady=(0, 24))
+        content = tk.Frame(self.shell, bg=background, padx=26, pady=20)
+        content.pack(side="left", fill="both", expand=True)
+        pages = {name: tk.Frame(content, bg=background) for name in ("Overview", "Scans", "Settings")}
+        navigation = {}
 
-        tray_settings = tk.Frame(shell, bg=background)
-        tray_settings.pack(fill="x", pady=(0, 8))
-        ttk.Button(tray_settings, text="Process rules", command=self.process_window).pack(side="left")
-        ttk.Button(tray_settings, text="RAM settings", command=self.ram_settings).pack(side="left", padx=(8, 0))
-        ttk.Button(tray_settings, text="Setup", command=self.setup_window).pack(side="left", padx=(8, 0))
-        ttk.Button(tray_settings, text="Settings password",
-                   command=self.change_settings_password).pack(side="left", padx=(8, 0))
-        ttk.Checkbutton(tray_settings, text="Hide minimized window in notification area",
-                        variable=self.hide_minimized,
-                        command=lambda: self.settings_toggle(self.hide_minimized, self.save_settings)).pack(side="right")
+        def show_page(name):
+            self.page = name
+            for key, pane in pages.items():
+                if key == name:
+                    pane.pack(fill="both", expand=True)
+                else:
+                    pane.pack_forget()
+                navigation[key].configure(style="ActiveNav.TButton" if key == name else "Nav.TButton")
 
-        overview = tk.Frame(shell, bg=hero, padx=18, pady=12,
-                            highlightthickness=1, highlightbackground="#2b5053")
-        overview.pack(fill="x", pady=(0, 14))
-        icon = tk.Canvas(overview, width=56, height=56, bg=hero, highlightthickness=0)
+        for name in ("Overview", "Scans", "Quarantine", "Settings"):
+            action = self.quarantine_window if name == "Quarantine" else lambda page=name: show_page(page)
+            button = ttk.Button(nav, text=name, command=action, style="Nav.TButton")
+            button.pack(fill="x", pady=(0, 4))
+            if name in pages:
+                navigation[name] = button
+        ttk.Button(nav, text="Exit Aegis", command=self.exit_app,
+                   style="Nav.TButton").pack(side="bottom", fill="x")
+        self.theme_picker = ttk.Combobox(nav, values=tuple(THEMES), state="readonly",
+                                         width=19, height=3)
+        self.theme_picker.set(self.theme)
+        self.theme_picker.pack(side="bottom", fill="x", pady=(4, 12))
+        self.theme_picker.bind("<<ComboboxSelected>>",
+                               lambda event: self.set_theme(self.theme_picker.get()))
+        label(nav, "Theme", color=muted).pack(side="bottom", fill="x")
+
+        overview = pages["Overview"]
+        banner = card(overview, hero, padding=16)
+        banner.pack(fill="x", pady=(0, 14))
+        icon = tk.Canvas(banner, width=56, height=56, bg=hero, highlightthickness=0)
         icon.pack(side="left", padx=(0, 14))
-        icon.create_polygon(28, 6, 47, 13, 46, 31, 41, 41, 28, 50, 15, 41,
-                            10, 31, 9, 13, fill="#1f4042", outline=mint, width=2)
-        icon.create_line(21, 30, 26, 35, 36, 23, fill=mint, width=3,
-                         capstyle="round", joinstyle="round")
-        overview_text = tk.Frame(overview, bg=hero)
-        overview_text.pack(side="left", fill="x", expand=True)
-        label(overview_text, "Protection status", 14, strong=True).pack(fill="x")
-        self.status = label(overview_text, "Choose the ClamAV installation folder.", color=mint)
-        self.status.pack(fill="x", pady=(2, 0))
-        self.cancel_button = ttk.Button(overview, text="Cancel", command=self.request_cancel,
-                                        state="disabled")
-        self.cancel_button.pack(side="right", padx=(8, 0))
-        ttk.Button(overview, text="Update signatures", command=self.update,
-                   style="Primary.TButton").pack(side="right", padx=(12, 0))
+        icon.create_polygon(28, 5, 48, 13, 45, 35, 37, 44, 28, 50, 19, 44, 11, 35,
+                            8, 13, fill=panel, outline=accent, width=2)
+        icon.create_line(28, 6, 28, 49, fill=accent, width=2)
+        copy = tk.Frame(banner, bg=hero)
+        copy.pack(side="left", fill="both", expand=True)
+        label(copy, "Protection status", 10, muted, True).pack(fill="x")
+        self.status = label(copy, status_text, 15, bold=True)
+        self.status.config(wraplength=385)
+        self.status.pack(fill="x", pady=(3, 0))
+        self.cancel_button = ttk.Button(banner, text="Cancel", command=self.request_cancel,
+                                        state=cancel_state)
+        self.cancel_button.pack(side="right")
 
-        body = tk.Frame(shell, bg=background)
-        body.pack(fill="both", expand=True)
-        main = tk.Frame(body, bg=background)
-        main.pack(side="left", fill="both", expand=True, padx=(0, 14))
-        sidebar = tk.Frame(body, bg=background, width=248)
-        sidebar.pack(side="right", fill="y")
-        sidebar.pack_propagate(False)
+        actions = tk.Frame(overview, bg=background)
+        actions.pack(fill="x", pady=(0, 15))
+        ttk.Button(actions, text="Scan now", command=self.quick_scan,
+                   style="Primary.TButton").pack(side="left", padx=(0, 8))
+        ttk.Button(actions, text="All-Out Scan", command=self.all_out_scan).pack(side="left")
+        ttk.Button(actions, text="Update signatures", command=self.update).pack(side="right")
 
-        scan_header = tk.Frame(main, bg=background)
-        scan_header.pack(fill="x", pady=(0, 7))
-        label(scan_header, "Scan", 14, strong=True).pack(side="left")
-        ttk.Button(scan_header, text="Scan now", command=self.quick_scan,
-                   style="Primary.TButton").pack(side="right")
-        ttk.Button(scan_header, text="All-Out Scan", command=self.all_out_scan).pack(
-            side="right", padx=(0, 8))
-        ttk.Button(scan_header, text="Scan saved email", command=self.scan_email).pack(
-            side="right", padx=(0, 8))
-        tiles = tk.Frame(main, bg=background)
-        tiles.pack(fill="x", pady=(0, 13))
-        for index, (title, explanation, callback) in enumerate((
-            ("Scan file", "Check one file for threats.", lambda: self.choose_scan(False)),
+        tiles = tk.Frame(overview, bg=background)
+        tiles.pack(fill="x", pady=(0, 16))
+        for index, title in enumerate(("Folder Guard", "RAM Monitor", "Browser Guard")):
+            tiles.columnconfigure(index, weight=1, uniform="protections")
+            tile = card(tiles)
+            tile.grid(row=0, column=index, sticky="nsew", padx=(0, 9 if index < 2 else 0))
+            label(tile, title, 12, bold=True).pack(fill="x")
+            if index == 0:
+                self.guard = label(tile, guard_text, color=muted)
+                self.guard.config(wraplength=155)
+                self.guard.pack(fill="x", pady=(5, 8))
+                self.watch_button = ttk.Button(tile, text="Stop watching" if self.watch else "Watch folder",
+                    command=lambda: self.settings_action(self.stop_watch if self.watch else self.start_watch))
+                self.watch_button.pack(fill="x", side="bottom")
+            else:
+                detail = ("RAM alerts and module scans" if index == 1 else "Chrome and Edge controls")
+                label(tile, detail, color=muted).pack(fill="x", pady=(5, 8))
+                ttk.Button(tile, text="RAM settings" if index == 1 else "Browser setup",
+                           command=self.ram_settings if index == 1 else self.browser_guard_setup
+                           ).pack(fill="x", side="bottom")
+
+        log_header = tk.Frame(overview, bg=background)
+        log_header.pack(fill="x", pady=(0, 6))
+        label(log_header, "Activity", 14, bold=True).pack(side="left")
+        ttk.Button(log_header, text="Save report", command=self.save_report).pack(side="right")
+        log_frame = card(overview, padding=0)
+        log_frame.pack(fill="both", expand=True)
+        self.log = tk.Text(log_frame, wrap="word", bg=panel, fg=primary, relief="flat",
+                           padx=12, pady=12, highlightthickness=0, borderwidth=0,
+                           height=4, width=1, font=(mono_font, 10))
+        self.log.insert("1.0", activity)
+        self.log.configure(state="disabled")
+        scrollbar = ttk.Scrollbar(log_frame, orient="vertical", command=self.log.yview)
+        self.log.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        self.log.pack(fill="both", expand=True)
+        self.log.see("end")
+        self.empty_log = label(log_frame, "No activity in this session.", color=muted)
+        if not activity:
+            self.empty_log.place(x=12, y=10)
+
+        scans = pages["Scans"]
+        label(scans, "Scans", 22, bold=True).pack(fill="x", pady=(0, 14))
+        for title, detail, action in (
+            ("Scan file", "Check a single file for threats.", lambda: self.choose_scan(False)),
             ("Scan folder", "Check a folder and its subfolders.", lambda: self.choose_scan(True)),
             ("Screen file copy", "Save a copy only after an OK verdict.", self.intake),
+            ("Scan saved email", "Check exported email and attachments.", self.scan_email),
+            ("Export rescue scanner", "Copy the scanner and definitions for offline rescue.", self.export_rescue),
+        ):
+            row = card(scans, padding=12)
+            row.pack(fill="x", pady=(0, 8))
+            ttk.Button(row, text=title, command=action).pack(side="right")
+            label(row, detail, color=muted).pack(side="left")
+
+        settings = pages["Settings"]
+        label(settings, "Settings", 22, bold=True).pack(fill="x", pady=(0, 14))
+        toggles = card(settings)
+        toggles.pack(fill="x", pady=(0, 12))
+        label(toggles, "Background and updates", 12, bold=True).pack(fill="x", pady=(0, 8))
+        style.configure("Card.TCheckbutton", background=panel, foreground=primary)
+        style.map("Card.TCheckbutton", background=[("active", panel)],
+                  indicatorbackground=[("selected", accent)])
+        for title, variable, command in (
+            ("Run in background at sign-in", self.resident, self.toggle_resident),
+            ("Hide minimized window in notification area", self.hide_minimized, self.save_settings),
+            ("Auto-update every 6 hours", self.auto, self.save_settings),
+            ("Detect unwanted apps", self.pua, self.save_settings),
+        ):
+            ttk.Checkbutton(toggles, text=title, variable=variable, style="Card.TCheckbutton",
+                            command=lambda flag=variable, change=command: self.settings_toggle(flag, change)
+                            ).pack(anchor="w", pady=3)
+        self.automated_button = ttk.Button(toggles,
+            text="Disable Automated Mode" if self.automated else "Enable Automated Mode",
+            command=lambda: self.settings_action(self.toggle_automated), style="Primary.TButton")
+        self.automated_button.pack(anchor="w", pady=(8, 0))
+
+        settings_tools = tk.Frame(settings, bg=background)
+        settings_tools.pack(fill="x")
+        for index, (title, action) in enumerate((
+            ("Process rules", self.process_window), ("RAM settings", self.ram_settings),
+            ("Windows protection", self.protection_window), ("Setup", self.setup_window),
+            ("Settings password", self.change_settings_password),
+            ("Set engine folder", lambda: self.settings_action(self.choose_engine)),
         )):
-            tiles.columnconfigure(index, weight=1, uniform="scan")
-            card = tk.Frame(tiles, bg=panel, padx=11, pady=10, highlightthickness=1,
-                            highlightbackground="#28384a")
-            card.grid(row=0, column=index, sticky="nsew", padx=(0, 8 if index < 2 else 0))
-            description = label(card, explanation, color=secondary)
-            description.config(wraplength=140)
-            description.pack(fill="both", expand=True, pady=(0, 8))
-            ttk.Button(card, text=title, command=callback).pack(fill="x", side="bottom")
-
-        log_header = tk.Frame(main, bg=background)
-        log_header.pack(fill="x", pady=(0, 7))
-        label(log_header, "Activity", 14, strong=True).pack(side="left")
-        ttk.Button(log_header, text="Save report", command=self.save_report).pack(side="right")
-        log_frame = tk.Frame(main, bg="#0e1621", highlightthickness=1,
-                             highlightbackground="#28384a")
-        log_frame.pack(fill="both", expand=True)
-        style.configure("Log.Vertical.TScrollbar", background="#34475b",
-                        bordercolor="#0e1621", troughcolor="#0e1621",
-                        lightcolor="#34475b", darkcolor="#34475b",
-                        arrowcolor=secondary, arrowsize=11)
-        self.log = tk.Text(log_frame, wrap="word", bg="#0e1621", fg="#cad9e6",
-                           relief="flat", state="disabled", padx=12, pady=12,
-                           highlightthickness=0, borderwidth=0,
-                           height=7, width=1, font=(mono_font, 10))
-        scrollbar = ttk.Scrollbar(log_frame, orient="vertical", command=self.log.yview,
-                                  style="Log.Vertical.TScrollbar")
-        def update_scrollbar(first, last):
-            scrollbar.set(first, last)
-            if float(first) == 0 and float(last) == 1:
-                scrollbar.grid_remove()
-            else:
-                scrollbar.grid(row=0, column=1, sticky="ns")
-
-        self.log.configure(yscrollcommand=update_scrollbar)
-        log_frame.rowconfigure(0, weight=1)
-        log_frame.columnconfigure(0, weight=1)
-        self.log.grid(row=0, column=0, sticky="nsew")
-        self.empty_log = label(log_frame, "No activity in this session.", color=secondary)
-        self.empty_log.place(x=12, y=10)
-
-        guard_card = tk.Frame(sidebar, bg=panel, padx=13, pady=12,
-                              highlightthickness=1, highlightbackground="#28384a")
-        guard_card.pack(fill="x", pady=(0, 10))
-        label(guard_card, "Folder guard", 13, strong=True).pack(fill="x")
-        self.guard = label(guard_card, "Off", color=mint, strong=True)
-        self.guard.config(wraplength=210)
-        self.guard.pack(fill="x", pady=(4, 4))
-        detail = label(guard_card, "Checks new and changed files while Aegis is open.",
-                       color=secondary)
-        detail.config(wraplength=210)
-        detail.pack(fill="x", pady=(0, 9))
-        self.watch_button = ttk.Button(guard_card, text="Watch folder", command=lambda: self.settings_action(self.start_watch))
-        self.watch_button.pack(fill="x")
-
-        utilities = tk.Frame(sidebar, bg=panel, padx=13, pady=12,
-                             highlightthickness=1, highlightbackground="#28384a")
-        utilities.pack(fill="x")
-        for title, callback in (("Quarantine", self.quarantine_window),
-                                ("Export rescue scanner", self.export_rescue),
-                                ("Windows protection", self.protection_window),
-                                ("Browser Guard setup", self.browser_guard_setup),
-                                ("Set engine folder", lambda: self.settings_action(self.choose_engine))):
-            ttk.Button(utilities, text=title, command=callback).pack(fill="x", pady=(0, 7))
-        ttk.Checkbutton(utilities, text="Auto-update every 6 hours",
-                        variable=self.auto,
-                        command=lambda: self.settings_toggle(self.auto, self.save_settings),
-                        style="Panel.TCheckbutton").pack(anchor="w")
-
-        ttk.Checkbutton(utilities, text="Detect unwanted apps",
-                        variable=self.pua,
-                        command=lambda: self.settings_toggle(self.pua, self.save_settings),
-                        style="Panel.TCheckbutton").pack(anchor="w", pady=(4, 0))
+            settings_tools.columnconfigure(index % 2, weight=1)
+            ttk.Button(settings_tools, text=title, command=action).grid(
+                row=index // 2, column=index % 2, sticky="ew", padx=(0, 8), pady=(0, 8))
+        show_page(active_page)
 
     def restore_settings(self):
         settings = DATA / "settings.txt"

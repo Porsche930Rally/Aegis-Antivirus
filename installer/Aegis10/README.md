@@ -201,3 +201,9 @@ Activity keeps the alert while Aegis is running.
 as administrator for this scan. Aegis also reports private writable and
 executable page metadata where accessible. These findings can come from
 legitimate software and do not trigger termination.
+
+## Dashboard themes
+
+Choose **Graphite + Mint**, **Obsidian + Ice Blue**, or **Light Titanium**
+from **Theme** in the sidebar. Aegis remembers your choice. Scans,
+Quarantine, and Settings are accessible from the same sidebar.
