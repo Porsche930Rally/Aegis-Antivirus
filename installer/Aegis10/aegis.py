@@ -14,7 +14,7 @@ import time
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from engine import Cancelled, Engine, certificate_args, files_under, run, stamp
+from engine import CLAMAV_MAX_FILE_BYTES, Cancelled, Engine, certificate_args, files_under, run, stamp
 import windows_security
 import startup
 import tray
@@ -457,7 +457,7 @@ class App:
             return
         path = DATA / "settings-password.txt"
         password = simpledialog.askstring(
-            "Settings password", "Enter a new password (at least 8 characters). "
+            "Settings password", "Enter a new PIN or password (at least 4 characters). "
             "Leave blank to remove the password.",
             show="*", parent=self.root)
         if password is None:
@@ -469,8 +469,8 @@ class App:
                     path.unlink()
                     self.report("Settings password removed.")
                 return
-            if len(password) < 8:
-                messagebox.showerror("Settings password", "Use at least 8 characters.", parent=self.root)
+            if len(password) < 4:
+                messagebox.showerror("Settings password", "Use at least 4 characters.", parent=self.root)
                 return
             repeat = simpledialog.askstring("Settings password", "Re-enter the new password.",
                                             show="*", parent=self.root)
@@ -848,7 +848,8 @@ class App:
                 now = time.monotonic()
                 if attempted and attempted[0] == current and now - attempted[1] < 10:
                     continue
-                self.retry[path] = (current, now)
+                retry_time = float("inf") if current[2] > CLAMAV_MAX_FILE_BYTES else now
+                self.retry[path] = (current, retry_time)
                 yield path
 
         def guard_action(path, original, sample, verdict):
@@ -860,7 +861,11 @@ class App:
             changes(), self.report, guard_action, self.cancel.is_set, detect_pua=self.scan_pua)
         if count or incomplete:
             self.summary((count, flagged, incomplete))
-        if incomplete:
+        over_limit = sum(path in present and next_retry == float("inf")
+                         for path, (_, next_retry) in self.retry.items())
+        if over_limit:
+            self.events.put(("guard", f"{over_limit} file(s) over ClamAV size limit · {root}"))
+        elif incomplete:
             self.events.put(("guard", f"Some files need a retry · {root}"))
         else:
             self.events.put(("guard", f"Watching · {len(self.seen):,} checked\n{root}"))

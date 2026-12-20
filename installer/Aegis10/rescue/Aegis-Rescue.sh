@@ -76,6 +76,6 @@ printf 'Aegis Rescue | report-only scan of %s\n' "$target"
 code=0
 "$work/clamscan" --database="$kit/signatures" --cvdcertsdir="$kit/certs" \
     --recursive --infected --cross-fs=no --follow-dir-symlinks=0 --follow-file-symlinks=0 \
-    --max-filesize=128M --max-scansize=256M --alert-exceeds-max=yes --alert-encrypted=yes \
+    --max-filesize=0 --max-scansize=2147483648 --alert-exceeds-max=yes --alert-encrypted=yes \
     --scan-mail=yes -- "$target" || code=$?
 exit "$code"

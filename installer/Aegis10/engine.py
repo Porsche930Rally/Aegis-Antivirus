@@ -8,7 +8,8 @@ import tempfile
 import time
 import uuid
 
-MAX_BYTES = 128 * 1024 * 1024
+BATCH_BYTES = 128 * 1024 * 1024
+CLAMAV_MAX_FILE_BYTES = (1 << 31) - 3
 REPARSE_POINT = 0x400
 
 
@@ -125,7 +126,7 @@ class Engine:
             with tempfile.TemporaryDirectory(dir=self.data) as temporary:
                 batch = {}
                 total = 0
-                while len(batch) < 1024 and total < MAX_BYTES and not stop():
+                while len(batch) < 1024 and total < BATCH_BYTES and not stop():
                     path = next(candidates, None)
                     if path is None:
                         exhausted = True
@@ -133,8 +134,10 @@ class Engine:
                     sample = None
                     try:
                         original = stamp(path)
-                        if not path.is_file() or original[2] > MAX_BYTES:
-                            raise OSError("Requires a regular file of up to 128 MiB")
+                        if not path.is_file():
+                            raise OSError("Requires a regular file")
+                        if original[2] > CLAMAV_MAX_FILE_BYTES:
+                            raise OSError("File exceeds the ClamAV per-file limit of just under 2 GiB")
                         sample = Path(temporary) / uuid.uuid4().hex
                         with path.open("rb") as source, sample.open("xb") as target:
                             remaining = original[2]
@@ -160,11 +163,11 @@ class Engine:
                 options = ["--detect-pua"] if detect_pua else []
                 result = run(self.scanner, [
                     f"--database={self.database}", "--no-summary",
-                    "--max-filesize=128M", "--max-scansize=256M",
+                    "--max-filesize=0", f"--max-scansize={1 << 31}",
                     "--alert-exceeds-max=yes", "--alert-encrypted=yes",
                     "--scan-mail=yes", "--phishing-sigs=yes", "--phishing-scan-urls=yes",
                     *certificate_args(self.scanner), *options, temporary
-                ], 600, stop)
+                ], 1800 if total > BATCH_BYTES else 600, stop)
                 verdicts = {}
                 for line in result.stdout.splitlines():
                     match = re.fullmatch(r"(.*[\\/])?([a-f0-9]{32}): (.+)", line)
@@ -179,6 +182,10 @@ class Engine:
                     if stop():
                         raise Cancelled
                     verdict = verdicts.get(name, "")
+                    if verdict.startswith("Heuristics.Limits.Exceeded") and verdict.endswith(" FOUND"):
+                        incomplete += 1
+                        report(f"Incomplete scan of {path}: {verdict[:-6]}")
+                        continue
                     if verdict.endswith(" FOUND"):
                         flagged += 1
                         report(f"Flagged {path}: {verdict[:-6]}")

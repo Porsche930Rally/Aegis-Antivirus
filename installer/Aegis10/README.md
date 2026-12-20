@@ -31,8 +31,9 @@ built-in app alias feature and opens the Aegis desktop menu.
   Startup folders and reports detections. Use **Scan folder** for other locations.
 - **Scan file** or **Scan folder** runs an on-demand scan. You can select a
   drive or user folder. Aegis automatically skips its own folders. Choose whether
-  detected files should be quarantined or reported only. Files above 128 MiB,
-  inaccessible files, and reparse points are skipped.
+  detected files should be quarantined or reported only. ClamAV limits individual files to just under 2 GiB and limits total
+  decompressed data per scan target. Inaccessible files and reparse points
+  are skipped. Scan limits are reported as incomplete.
 - **Watch folder** checks the selected folder and its subfolders. It scans the
   initial contents, then scans new and changed files. It downloads signatures
   automatically when needed and shows its status in the Folder Guard panel. It polls between jobs
@@ -147,8 +148,8 @@ Rules apply after launch and do not act as a Windows execution allowlist.
 
 ## Settings password
 
-Choose **Settings password** to set or change the password for dashboard
-settings. To remove it, verify the current password and submit a blank new
+Choose **Settings password** to set or change the PIN or password for
+dashboard settings. The minimum is four characters. To remove it, verify the current password and submit a blank new
 password. The app stores a salted password verifier. The password gates
 edits through the dashboard, including process rules. Windows permissions
 govern direct access to Aegis files and settings outside the dashboard.
@@ -207,3 +208,9 @@ legitimate software and do not trigger termination.
 Choose **Graphite + Mint**, **Obsidian + Ice Blue**, or **Light Titanium**
 from **Theme** in the sidebar. Aegis remembers your choice. Scans,
 Quarantine, and Settings are accessible from the same sidebar.
+
+## Updating an installed copy
+
+Choose **Exit Aegis** in the dashboard before running setup. Closing the
+window can leave Aegis running in the notification area. If setup reports
+a locked file, exit Aegis and use **Retry**.

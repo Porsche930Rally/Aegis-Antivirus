@@ -1,16 +1,17 @@
 Unicode True
 Name "Aegis 10"
-VIProductVersion "0.16.0.0"
+VIProductVersion "0.19.0.0"
 VIAddVersionKey /LANG=1033 "ProductName" "Aegis 10"
 VIAddVersionKey /LANG=1033 "CompanyName" "Michael Martinez"
 VIAddVersionKey /LANG=1033 "FileDescription" "Aegis 10 Setup | Michael Martinez | YS3F-1MJM"
-VIAddVersionKey /LANG=1033 "FileVersion" "0.16.0.0"
-VIAddVersionKey /LANG=1033 "ProductVersion" "0.16"
+VIAddVersionKey /LANG=1033 "FileVersion" "0.19.0.0"
+VIAddVersionKey /LANG=1033 "ProductVersion" "0.19"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "Michael Martinez"
-OutFile "../Aegis10-v0.16-Windows10-x64-Setup.exe"
+OutFile "../Aegis10-v0.19-Windows10-x64-Setup.exe"
 InstallDir "$PROGRAMFILES64\Aegis10"
 RequestExecutionLevel admin
 SetCompressor zlib
+AllowSkipFiles off
 !include "x64.nsh"
 Page instfiles
 UninstPage uninstConfirm
@@ -21,7 +22,30 @@ Function .onInit
   Abort
  ${EndIf}
 FunctionEnd
+Function CheckWritable
+ ; $0 contains an existing executable path. Open without creating or truncating it.
+ IfFileExists "$0" check writable
+ check:
+ System::Call 'kernel32::CreateFileW(w r0, i 0x40000000, i 7, p 0, i 3, i 128, p 0) p.r1 ?e'
+ Pop $2
+ StrCmp $1 -1 blocked
+ System::Call 'kernel32::CloseHandle(p r1)'
+ Goto writable
+ blocked:
+ MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "Setup cannot write:$\r$\n$0$\r$\n$\r$\nOpen Aegis from the taskbar or notification area and choose Exit Aegis. After Aegis exits, select Retry.$\r$\n$\r$\nWindows error: $2" /SD IDCANCEL IDRETRY check
+ Abort
+ writable:
+FunctionEnd
+
 Section
+ StrCpy $0 "$INSTDIR\Aegis10.exe"
+ Call CheckWritable
+ StrCpy $0 "$INSTDIR\runtime\pythonw.exe"
+ Call CheckWritable
+ StrCpy $0 "$INSTDIR\clamav\clamscan.exe"
+ Call CheckWritable
+ StrCpy $0 "$INSTDIR\clamav\freshclam.exe"
+ Call CheckWritable
  SetShellVarContext all
  SetOutPath "$INSTDIR"
  File /r /x "__pycache__" "Aegis10\*"
@@ -29,7 +53,7 @@ Section
  CreateShortcut "$SMPROGRAMS\Aegis 10.lnk" "$INSTDIR\Aegis10.exe"
  SetRegView 64
  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Aegis10" "DisplayName" "Aegis 10"
- WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Aegis10" "DisplayVersion" "0.16"
+ WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Aegis10" "DisplayVersion" "0.19"
  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Aegis10" "Publisher" "Michael Martinez"
  WriteRegStr HKLM "Software\Microsoft\Windows\CurrentVersion\Uninstall\Aegis10" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
