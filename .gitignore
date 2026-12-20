@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+*.exe
+installer/Aegis10/runtime/
+installer/Aegis10/clamav/
+installer/Aegis10/third-party-source/
+installer/Aegis10/rescue/lib/
+installer/Aegis10/rescue/certs/
+installer/Aegis10/rescue/clamscan

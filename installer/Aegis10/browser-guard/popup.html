@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aegis Browser Guard</title>
+<link rel="stylesheet" href="popup.css">
+<script src="popup.js" defer></script>
+</head>
+<body>
+<h1>Browser Guard</h1>
+<p id="status" role="status">Checking rules…</p>
+<p>OpenPhish Community Feed. <a href="https://www.openphish.com/terms.html" target="_blank" rel="noopener">Terms of use</a></p>
+<button id="enable" hidden>Enable phishing blocking</button>
+<section>
+<h2>Downloads</h2>
+<label><input id="hold-downloads" type="checkbox" disabled> Pause new downloads for review</label>
+<p id="download-status" role="status">Checking download hold…</p>
+</section>
+<section>
+<h2>Site containment</h2>
+<p id="site-status" role="status">Checking current site…</p>
+<button id="contain" hidden>Block site and close this tab</button>
+<button id="release-site" hidden>Remove session block</button>
+</section>
+</body>
+</html>

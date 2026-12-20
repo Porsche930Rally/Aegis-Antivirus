@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Aegis Browser Guard",
+  "version": "0.6.0",
+  "description": "Block listed phishing URLs and optionally pause browser downloads for review.",
+  "minimum_chrome_version": "120",
+  "permissions": ["alarms", "storage", "downloads", "activeTab", "declarativeNetRequest"],
+  "host_permissions": ["https://raw.githubusercontent.com/*"],
+  "background": {"service_worker": "guard.js"},
+  "action": {"default_popup": "popup.html"}
+}

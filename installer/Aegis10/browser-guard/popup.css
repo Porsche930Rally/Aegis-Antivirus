@@ -1,0 +1,10 @@
+body { width: 260px; margin: 0; padding: 18px; background: #141d2a; color: #edf4fa; font: 14px system-ui, sans-serif; }
+h1 { margin: 0 0 10px; font-size: 21px; }
+p { line-height: 1.45; }
+a { color: #79e9c7; }
+button { background: #79e9c7; border: 0; border-radius: 5px; color: #102724; padding: 9px; font-weight: 700; cursor: pointer; }
+
+section { border-top: 1px solid #2b3a4d; margin-top: 16px; padding-top: 12px; }
+h2 { margin: 0 0 8px; font-size: 16px; }
+input[type=checkbox] { accent-color: #79e9c7; }
+#download-status { margin-bottom: 0; color: #aabacc; }
